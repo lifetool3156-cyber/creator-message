@@ -1,0 +1,27 @@
+# 절대 커밋하면 안 되는 파일들
+.env
+.env.local
+.env.*
+*.pem
+*.key
+secrets/
+tokens/
+credentials.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Temp
+tmp/
+temp/
