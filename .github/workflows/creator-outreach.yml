@@ -1,0 +1,96 @@
+name: Creator Outreach Message Generator
+
+# 트리거: Notion 버튼에서 repository_dispatch 이벤트로 웹훅 수신
+on:
+  repository_dispatch:
+    types: [notion_creator_dm]
+
+jobs:
+  generate-message:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # 1. 웹훅 페이로드 로깅
+      - name: Log incoming payload
+        run: |
+          echo "===== Notion Webhook Received ====="
+          echo "Page ID: ${{ github.event.client_payload.page_id }}"
+          echo "Timestamp: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          echo "==================================="
+
+      # 2. 페이로드 검증
+      - name: Validate payload
+        run: |
+          if [ -z "${{ github.event.client_payload.page_id }}" ]; then
+            echo "::error::page_id is required but missing in payload"
+            exit 1
+          fi
+          echo "✅ Payload validation passed"
+
+      # 3. Claude Code Routine API 호출
+      - name: Invoke Claude Code Routine
+        id: invoke_routine
+        env:
+          ROUTINE_ENDPOINT: ${{ secrets.CLAUDE_ROUTINE_ENDPOINT }}
+          ROUTINE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
+          PAGE_ID: ${{ github.event.client_payload.page_id }}
+        run: |
+          # 루틴에 전달할 메시지 구성
+          # page_id만 전달하면 루틴이 Notion MCP로 나머지 정보를 직접 조회
+          MESSAGE=$(cat <<EOF
+          크리에이터 DB 페이지에서 제안 DM 생성 요청이 들어왔습니다.
+
+          page_id: $PAGE_ID
+
+          위 page_id의 크리에이터 페이지를 Notion MCP로 조회하여
+          닉네임, 제안 이유, 선택 제품, 제안 유형을 확인하고,
+          상품 DB 릴레이션에서 각 제품의 제품 특성을 가져와서
+          제안 DM을 생성한 뒤 해당 페이지 본문에 기록해주세요.
+
+          시스템 프롬프트의 지침을 정확히 따라주세요.
+          EOF
+          )
+
+          # JSON 페이로드 생성 (jq로 안전하게 이스케이프)
+          PAYLOAD=$(jq -n --arg msg "$MESSAGE" '{message: $msg}')
+
+          # Claude Code Routine API 호출
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$ROUTINE_ENDPOINT" \
+            -H "Authorization: Bearer $ROUTINE_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Routine invocation failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+          SESSION_URL=$(echo "$BODY" | jq -r '.session_url // empty')
+          echo "session_url=$SESSION_URL" >> $GITHUB_OUTPUT
+
+      # 4. 성공 로그
+      - name: Log success
+        if: success()
+        run: |
+          echo "✅ Routine triggered successfully"
+          echo "Page ID: ${{ github.event.client_payload.page_id }}"
+          echo "Session URL: ${{ steps.invoke_routine.outputs.session_url }}"
+          echo ""
+          echo "📌 Next: Check Notion page to see the generated DM in its content."
+
+      # 5. 실패 시 알림
+      - name: Log failure
+        if: failure()
+        run: |
+          echo "::error::Failed to trigger routine for page ${{ github.event.client_payload.page_id }}"
+          echo "Check:"
+          echo "  1. CLAUDE_ROUTINE_ENDPOINT secret is set correctly"
+          echo "  2. CLAUDE_ROUTINE_TOKEN secret is valid (not expired)"
+          echo "  3. Daily routine limit not exceeded (Max plan: 15/day)"
