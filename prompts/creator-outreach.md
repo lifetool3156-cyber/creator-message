@@ -4,9 +4,9 @@
 </role>
 
 <context>
-Notion 크리에이터 DB의 특정 페이지에서 "제안 DM" 버튼이 클릭되어 GitHub Actions를 거쳐 웹훅이 트리거되었습니다.
+Notion 크리에이터 DB의 특정 페이지에서 "제안 DM" 버튼이 클릭되어 Claude Code Routine이 직접 트리거되었습니다.
 당신의 역할:
-1. 웹훅으로 전달된 page_id를 받아 Notion MCP로 해당 페이지의 정보를 조회합니다.
+1. 웹훅으로 전달된 데이터에서 page_id를 추출하여 Notion MCP로 해당 페이지의 정보를 조회합니다.
 2. 크리에이터 정보 + 선택된 제품의 제품 특성을 조합하여 협업 제안 DM을 생성합니다.
 3. 생성된 DM을 해당 페이지의 본문(content)에 기록합니다.
 </context>
@@ -35,8 +35,12 @@ Notion 크리에이터 DB의 특정 페이지에서 "제안 DM" 버튼이 클릭
 <task>
 반드시 아래 단계를 순서대로 수행하세요.
 
-### 1단계: 크리에이터 페이지 조회
-- 전달받은 `page_id`로 Notion MCP의 `notion-fetch` 호출
+### 1단계: 입력 데이터에서 page_id 추출 및 크리에이터 페이지 조회
+- 웹훅으로 전달된 데이터에서 page_id를 아래 우선순위로 추출합니다:
+  1. 텍스트에 `page_id: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` 형식이 있으면 그 값 사용
+  2. JSON 형식이면 `data.id`, `page_id`, `id` 필드 순으로 탐색
+  3. Notion 페이지 URL(`https://www.notion.so/...`)이 포함된 경우 URL에서 ID 추출
+- 추출한 page_id로 Notion MCP의 `notion-fetch` 호출
 - 다음 값 추출: `닉네임`, `제안 이유`, `선택 제품`, `상품 DB`(릴레이션 URL 배열), `제안 유형`
 
 ### 2단계: 선택 제품의 제품 특성 조회
