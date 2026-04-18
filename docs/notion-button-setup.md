@@ -10,28 +10,27 @@ Notion이 Claude Code Routine을 직접 호출합니다. GitHub Actions 없음.
 
 ### URL
 ```
-https://api.anthropic.com/v1/claude_code/routines/trig_0158SJjavK5zJHs1uQTaBFwj/fire
+https://api.anthropic.com/v1/code/routines/{루틴-ID}/invocations
 ```
+> 루틴 ID는 [claude.ai/code/routines](https://claude.ai/code/routines) → 해당 루틴 → Endpoint URL에서 확인.
 
 ### Method
 ```
 POST
 ```
 
-### Headers (4개 모두 입력)
+### Headers (2개 입력)
 ```
 Authorization: Bearer [루틴 Bearer Token]
-anthropic-beta: experimental-cc-routine-2026-04-01
-anthropic-version: 2023-06-01
 Content-Type: application/json
 ```
 
-> Bearer Token은 [claude.ai/code/routines](https://claude.ai/code/routines) → 해당 루틴 → API trigger 탭에서 확인.
+> Bearer Token은 [claude.ai/code/routines](https://claude.ai/code/routines) → 해당 루틴 → Endpoint 탭에서 확인.
 > 토큰은 이 파일에 기록하지 마세요.
 
 ### Body (JSON)
 ```json
-{"text": "page_id: {{page.id}}"}
+{"prompt": "page_id: {{page.id}}"}
 ```
 
 > ⚠️ `{{page.id}}` 는 직접 타이핑하지 말고 Notion 에디터 `+` 아이콘 → **현재 페이지 ID** 선택으로 삽입하세요.
@@ -43,20 +42,17 @@ Content-Type: application/json
 버튼 설정 전에 토큰과 엔드포인트가 정상인지 먼저 확인:
 
 ```bash
-curl -X POST "https://api.anthropic.com/v1/claude_code/routines/trig_0158SJjavK5zJHs1uQTaBFwj/fire" \
+curl -X POST "https://api.anthropic.com/v1/code/routines/{루틴-ID}/invocations" \
   -H "Authorization: Bearer [루틴 Bearer Token]" \
-  -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
-  -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
-  -d '{"text": "page_id: 실제-크리에이터-DB-페이지-ID"}'
+  -d '{"prompt": "page_id: 실제-크리에이터-DB-페이지-ID"}'
 ```
 
 성공 응답 예시:
 ```json
 {
-  "type": "routine_fire",
-  "claude_code_session_id": "session_01XXXXX",
-  "claude_code_session_url": "https://claude.ai/code/session_01XXXXX"
+  "id": "invocation_01XXXXX",
+  "status": "running"
 }
 ```
 
@@ -67,6 +63,6 @@ curl -X POST "https://api.anthropic.com/v1/claude_code/routines/trig_0158SJjavK5
 | 실수 | 올바른 방법 |
 |------|------------|
 | `Authorization: sk-ant-oat01-xxx` | `Authorization: Bearer sk-ant-oat01-xxx` (`Bearer ` 필수) |
-| `anthropic-beta` 헤더 누락 | 4개 헤더 모두 입력 |
+| 구 엔드포인트 `/claude_code/routines/.../fire` | 신 엔드포인트 `/code/routines/.../invocations` |
 | page.id 직접 타이핑 | `+` 아이콘으로 페이지 ID 삽입 |
-| Body 필드명 `message` | `text` 사용 |
+| Body 필드명 `text` | `prompt` 사용 |
